@@ -15,11 +15,13 @@ function initDb(): PostgresJsDatabase<typeof schema> {
     throw new Error("DATABASE_URL environment variable is not set");
   }
 
+  const isLocal = url.includes("localhost") || url.includes("127.0.0.1");
   const conn =
     globalForDb.conn ??
     postgres(url, {
       // Required for Supabase / PgBouncer transaction pooler compatibility
       prepare: false,
+      ssl: isLocal ? false : "require",
       max: 10,
       idle_timeout: 20,
       connect_timeout: 15,
