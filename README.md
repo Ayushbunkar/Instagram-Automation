@@ -1,36 +1,43 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ReelPilot — Instagram Comment-to-DM Automation Platform
 
-## Getting Started
+ReelPilot is a full-stack SaaS platform built with **Next.js App Router**, **TypeScript**, **Tailwind CSS**, **Drizzle ORM**, and **PostgreSQL (Supabase)** using the official **Meta Instagram Platform APIs**.
 
-First, run the development server:
+## Features
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+- **Workspace & Session Auth**: Email signup, login, logout, password reset tokens, and multi-workspace switching.
+- **Official Meta Instagram Login OAuth**: Encrypted token storage (AES-256-GCM), long-lived token exchange, and real-time Reels/Posts sync.
+- **Instagram Content Library**: Visual grid of Reels & Posts with caption search, filters, and one-click automation attachment.
+- **Visual Automation Builder**:
+  - **Any Comment** triggers
+  - **Keyword Matching** (`exact`, `contains`, `whole_word`, `OR`/`AND`, case-sensitivity)
+  - **Incoming DM Keywords** & fallback responses
+  - **Multi-Trigger** automations
+  - Optional randomized **Public Comment Replies**
+  - **Private DM** editor with `{{username}}`, optional link buttons, and tracked PDF/file attachments
+- **Files & Resources**: Upload PDFs, images, ZIPs, or external links with tracked `/r/[slug]` click analytics.
+- **Idempotent Webhook Engine + Durable Job Queue**: `GET/POST /api/webhooks/instagram` with `X-Hub-Signature-256` verification, deduplication, and Vercel Cron retry (`/api/cron/process-jobs`).
+- **Simulation Mode**: Explicitly labelled local test mode for verifying flows before Meta App Review.
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Quick Start
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+1. Copy `.env.example` to `.env` and fill in `DATABASE_URL`, `AUTH_SECRET`, `ENCRYPTION_KEY`, and Meta credentials.
+2. Push database schema:
+   ```bash
+   npm run db:push
+   ```
+3. Run development server:
+   ```bash
+   npm run dev
+   ```
+4. Run tests:
+   ```bash
+   npm test
+   ```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Documentation
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- [Architecture](docs/ARCHITECTURE.md)
+- [Meta Developer Setup](docs/META_SETUP.md)
+- [Webhook Setup](docs/WEBHOOK_SETUP.md)
+- [Vercel Deployment](docs/DEPLOYMENT.md)
+- [Meta App Review Guide](docs/APP_REVIEW.md)
