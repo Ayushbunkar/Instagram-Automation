@@ -1,9 +1,14 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
+import { ensureDatabaseSchema } from "@/db/ensure-schema";
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   try {
+    if (req.nextUrl.searchParams.get("init") === "1") {
+      const res = await ensureDatabaseSchema();
+      return NextResponse.json({ ok: true, db: "connected", initialized: res.applied });
+    }
     await db.execute(sql`SELECT 1`);
     return NextResponse.json({ ok: true, db: "connected" });
   } catch (err) {
