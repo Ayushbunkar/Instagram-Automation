@@ -8,6 +8,10 @@ export async function GET() {
     return NextResponse.json({ ok: true, db: "connected" });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Database error";
-    return NextResponse.json({ ok: false, error: message }, { status: 500 });
+    const cause =
+      err instanceof Error && err.cause instanceof Error
+        ? { message: err.cause.message, code: (err.cause as { code?: string }).code }
+        : null;
+    return NextResponse.json({ ok: false, error: message, cause }, { status: 500 });
   }
 }
