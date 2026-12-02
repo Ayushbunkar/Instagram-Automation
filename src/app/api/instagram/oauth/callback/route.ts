@@ -45,21 +45,21 @@ export async function GET(req: NextRequest) {
 
     await db.delete(oauthStates).where(eq(oauthStates.id, stateRow.id));
 
-    // 1. Exchange code for short-lived token
+    // 1. Exchange code for token
     const shortToken = await InstagramAuthService.exchangeCodeForToken(code);
 
-    // 2. Exchange for 60-day long-lived token
+    // 2. Exchange for long-lived token (or keep SUAT)
     const longToken = await InstagramAuthService.exchangeForLongLivedToken(
       shortToken.accessToken
     );
 
-    // 3. Fetch profile
-    const profile = await InstagramAccountService.getProfile(
+    // 3. Fetch linked Instagram Business/Creator profile
+    const { profile, effectiveToken } = await InstagramAccountService.getProfile(
       longToken.accessToken
     );
 
     const tokenExpiresAt = new Date(Date.now() + longToken.expiresIn * 1000);
-    const encryptedAccessToken = encryptSecret(longToken.accessToken);
+    const encryptedAccessToken = encryptSecret(effectiveToken);
 
     // 4. Upsert connection
     const [existing] = await db
@@ -116,12 +116,13 @@ export async function GET(req: NextRequest) {
     // 5. Subscribe webhooks & initial media sync (best effort, non-fatal)
     await InstagramAccountService.subscribeAppWebhooks(
       profile.id,
-      longToken.accessToken
+      effectiveToken
     ).catch((e) => console.warn("Webhook subscription warning:", e));
 
     try {
       const mediaItems = await InstagramMediaService.fetchMedia(
-        longToken.accessToken
+        effectiveToken,
+        profile.id
       );
       for (const item of mediaItems) {
         await db

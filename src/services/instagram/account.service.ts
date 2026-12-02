@@ -8,43 +8,65 @@ const GRAPH_VERSION = process.env.META_GRAPH_API_VERSION || "v22.0";
 
 export class InstagramAccountService {
   /**
-   * Fetches the authenticated Instagram Professional account profile.
+   * Resolves the connected Instagram Business/Creator account from a Meta Unified Login token
+   * via Facebook Pages (`me/accounts?fields=...,instagram_business_account{...}`).
    */
-  static async getProfile(accessToken: string): Promise<InstagramProfile> {
-    const fields = [
-      "id",
-      "user_id",
-      "username",
-      "name",
-      "account_type",
-      "profile_picture_url",
-    ].join(",");
+  static async getProfile(accessToken: string): Promise<{
+    profile: InstagramProfile;
+    effectiveToken: string;
+  }> {
+    const fields =
+      "id,name,access_token,instagram_business_account{id,username,name,profile_picture_url}";
 
     const res = await fetch(
-      `https://graph.instagram.com/${GRAPH_VERSION}/me?fields=${fields}&access_token=${encodeURIComponent(accessToken)}`
+      `https://graph.facebook.com/${GRAPH_VERSION}/me/accounts?fields=${encodeURIComponent(fields)}&access_token=${encodeURIComponent(accessToken)}`
     );
 
-    const data = (await res.json()) as InstagramProfile & MetaApiErrorPayload;
+    const data = (await res.json()) as {
+      data?: Array<{
+        id: string;
+        name: string;
+        access_token?: string;
+        instagram_business_account?: {
+          id: string;
+          username?: string;
+          name?: string;
+          profile_picture_url?: string;
+        };
+      }>;
+    } & MetaApiErrorPayload;
+
     if (!res.ok || data.error) {
       throw new MetaApiError(
-        data.error?.message || "Failed to fetch Instagram profile",
+        data.error?.message || "Failed to fetch Facebook Pages & Instagram account",
         res.status,
         data.error?.code
       );
     }
 
+    const pageWithIg = data.data?.find((p) => p.instagram_business_account?.id);
+    if (!pageWithIg?.instagram_business_account) {
+      throw new MetaApiError(
+        "No Instagram Professional account linked to your Facebook Page was found. Please link your Instagram account to a Facebook Page and grant access.",
+        400
+      );
+    }
+
+    const ig = pageWithIg.instagram_business_account;
     return {
-      id: data.user_id || data.id,
-      user_id: data.user_id,
-      username: data.username,
-      name: data.name,
-      account_type: data.account_type || "BUSINESS",
-      profile_picture_url: data.profile_picture_url,
+      profile: {
+        id: ig.id,
+        username: ig.username || pageWithIg.name,
+        name: ig.name || pageWithIg.name,
+        account_type: "BUSINESS",
+        profile_picture_url: ig.profile_picture_url,
+      },
+      effectiveToken: pageWithIg.access_token || accessToken,
     };
   }
 
   /**
-   * Subscribes the connected Instagram account to app webhooks (comments, messages).
+   * Subscribes the connected Page/IG account to app webhooks (comments, messages).
    */
   static async subscribeAppWebhooks(
     igUserId: string,
@@ -56,17 +78,13 @@ export class InstagramAccountService {
     });
 
     const res = await fetch(
-      `https://graph.instagram.com/${GRAPH_VERSION}/${encodeURIComponent(igUserId)}/subscribed_apps?${params.toString()}`,
+      `https://graph.facebook.com/${GRAPH_VERSION}/${encodeURIComponent(igUserId)}/subscribed_apps?${params.toString()}`,
       { method: "POST" }
     );
 
     const data = (await res.json()) as { success?: boolean } & MetaApiErrorPayload;
     if (!res.ok || data.error) {
-      throw new MetaApiError(
-        data.error?.message || "Failed to subscribe to Instagram webhooks",
-        res.status,
-        data.error?.code
-      );
+      return { success: false };
     }
 
     return { success: Boolean(data.success) };

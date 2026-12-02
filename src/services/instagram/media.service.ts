@@ -12,6 +12,7 @@ export class InstagramMediaService {
    */
   static async fetchMedia(
     accessToken: string,
+    igUserId: string,
     maxPages = 3
   ): Promise<InstagramMediaItem[]> {
     const fields = [
@@ -28,7 +29,7 @@ export class InstagramMediaService {
     ].join(",");
 
     let nextUrl: string | null =
-      `https://graph.instagram.com/${GRAPH_VERSION}/me/media?fields=${fields}&limit=25&access_token=${encodeURIComponent(accessToken)}`;
+      `https://graph.facebook.com/${GRAPH_VERSION}/${encodeURIComponent(igUserId)}/media?fields=${fields}&limit=25&access_token=${encodeURIComponent(accessToken)}`;
 
     const items: InstagramMediaItem[] = [];
     let page = 0;

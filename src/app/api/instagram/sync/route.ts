@@ -48,7 +48,10 @@ export async function POST(req: NextRequest) {
     }
 
     const accessToken = decryptSecret(conn.encryptedAccessToken);
-    const mediaItems = await InstagramMediaService.fetchMedia(accessToken);
+    const mediaItems = await InstagramMediaService.fetchMedia(
+      accessToken,
+      conn.igUserId
+    );
 
     for (const item of mediaItems) {
       await db

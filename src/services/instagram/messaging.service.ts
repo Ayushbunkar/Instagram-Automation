@@ -13,7 +13,7 @@ export interface SendMessageOptions {
 export class InstagramMessagingService {
   /**
    * Sends a private reply to a comment OR a direct message to an IG-scoped user ID.
-   * Uses official Instagram Messaging API: POST /{ig-user-id}/messages
+   * Uses official Meta Graph API: POST /{ig-user-id}/messages
    */
   static async sendMessage(
     opts: SendMessageOptions
@@ -38,7 +38,7 @@ export class InstagramMessagingService {
       : { text: opts.text };
 
     const res = await fetch(
-      `https://graph.instagram.com/${GRAPH_VERSION}/${encodeURIComponent(opts.igUserId)}/messages`,
+      `https://graph.facebook.com/${GRAPH_VERSION}/${encodeURIComponent(opts.igUserId)}/messages`,
       {
         method: "POST",
         headers: {

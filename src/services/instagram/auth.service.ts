@@ -3,9 +3,11 @@ import { MetaApiError, type MetaApiErrorPayload } from "./types";
 const GRAPH_VERSION = process.env.META_GRAPH_API_VERSION || "v22.0";
 
 export const INSTAGRAM_LOGIN_SCOPES = [
-  "instagram_business_basic",
-  "instagram_business_manage_comments",
-  "instagram_business_manage_messages",
+  "instagram_basic",
+  "instagram_manage_comments",
+  "instagram_manage_messages",
+  "pages_show_list",
+  "pages_read_engagement",
 ];
 
 export class InstagramAuthService {
@@ -22,10 +24,14 @@ export class InstagramAuthService {
   }
 
   private static getRedirectUri(): string {
-    const uri =
+    return (
       process.env.META_REDIRECT_URI ||
-      `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/api/instagram/oauth/callback`;
-    return uri;
+      `${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/api/instagram/oauth/callback`
+    );
+  }
+
+  private static getConfigId(): string {
+    return process.env.META_CONFIG_ID || "4962455390746640";
   }
 
   static isConfigured(): boolean {
@@ -33,46 +39,48 @@ export class InstagramAuthService {
   }
 
   /**
-   * Generates the official Instagram Business Login OAuth authorization URL.
+   * Generates the Meta Unified Login (Facebook Login for Business) OAuth URL.
    */
   static getAuthorizationUrl(state: string): string {
     const params = new URLSearchParams({
-      enable_fb_login: "0",
-      force_authentication: "1",
       client_id: this.getAppId(),
+      config_id: this.getConfigId(),
+      display: "popup",
+      override_default_response_type: "true",
       redirect_uri: this.getRedirectUri(),
       response_type: "code",
-      scope: INSTAGRAM_LOGIN_SCOPES.join(","),
       state,
+      prompt: "login",
     });
-    return `https://www.instagram.com/oauth/authorize?${params.toString()}`;
+    return `https://www.facebook.com/dialog/oauth?${params.toString()}`;
   }
 
   /**
-   * Exchanges an authorization code for a short-lived Instagram User access token.
+   * Exchanges an authorization code for a Meta Unified Login access token.
    */
   static async exchangeCodeForToken(code: string): Promise<{
     accessToken: string;
-    userId: string;
+    expiresIn: number;
   }> {
-    const body = new URLSearchParams({
+    const params = new URLSearchParams({
       client_id: this.getAppId(),
       client_secret: this.getAppSecret(),
-      grant_type: "authorization_code",
       redirect_uri: this.getRedirectUri(),
       code,
     });
 
-    const res = await fetch("https://api.instagram.com/oauth/access_token", {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body,
-    });
+    const res = await fetch(
+      `https://graph.facebook.com/${GRAPH_VERSION}/oauth/access_token?${params.toString()}`
+    );
 
-    const data = await res.json();
-    if (!res.ok || data.error_message || data.error) {
+    const data = (await res.json()) as {
+      access_token?: string;
+      expires_in?: number;
+    } & MetaApiErrorPayload;
+
+    if (!res.ok || data.error || !data.access_token) {
       throw new MetaApiError(
-        data.error_message || data.error?.message || "Failed to exchange OAuth code",
+        data.error?.message || "Failed to exchange OAuth code",
         res.status,
         data.error?.code
       );
@@ -80,25 +88,26 @@ export class InstagramAuthService {
 
     return {
       accessToken: data.access_token,
-      userId: String(data.user_id),
+      expiresIn: data.expires_in ?? 5184000,
     };
   }
 
   /**
-   * Exchanges a short-lived Instagram token for a 60-day long-lived token.
+   * Exchanges a short-lived token for a 60-day long-lived Meta token when applicable.
    */
   static async exchangeForLongLivedToken(shortLivedToken: string): Promise<{
     accessToken: string;
     expiresIn: number;
   }> {
     const params = new URLSearchParams({
-      grant_type: "ig_exchange_token",
+      grant_type: "fb_exchange_token",
+      client_id: this.getAppId(),
       client_secret: this.getAppSecret(),
-      access_token: shortLivedToken,
+      fb_exchange_token: shortLivedToken,
     });
 
     const res = await fetch(
-      `https://graph.instagram.com/access_token?${params.toString()}`
+      `https://graph.facebook.com/${GRAPH_VERSION}/oauth/access_token?${params.toString()}`
     );
     const data = (await res.json()) as {
       access_token?: string;
@@ -106,45 +115,8 @@ export class InstagramAuthService {
     } & MetaApiErrorPayload;
 
     if (!res.ok || !data.access_token) {
-      throw new MetaApiError(
-        data.error?.message || "Failed to exchange for long-lived token",
-        res.status,
-        data.error?.code
-      );
-    }
-
-    return {
-      accessToken: data.access_token,
-      expiresIn: data.expires_in ?? 5184000, // 60 days default
-    };
-  }
-
-  /**
-   * Refreshes an existing long-lived Instagram access token.
-   */
-  static async refreshLongLivedToken(accessToken: string): Promise<{
-    accessToken: string;
-    expiresIn: number;
-  }> {
-    const params = new URLSearchParams({
-      grant_type: "ig_refresh_token",
-      access_token: accessToken,
-    });
-
-    const res = await fetch(
-      `https://graph.instagram.com/${GRAPH_VERSION}/refresh_access_token?${params.toString()}`
-    );
-    const data = (await res.json()) as {
-      access_token?: string;
-      expires_in?: number;
-    } & MetaApiErrorPayload;
-
-    if (!res.ok || !data.access_token) {
-      throw new MetaApiError(
-        data.error?.message || "Failed to refresh access token",
-        res.status,
-        data.error?.code
-      );
+      // System-user access tokens (SUAT) from Unified Login never expire and don't need exchange
+      return { accessToken: shortLivedToken, expiresIn: 5184000 };
     }
 
     return {

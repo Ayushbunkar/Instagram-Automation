@@ -12,7 +12,7 @@ export class InstagramCommentService {
     accessToken: string
   ): Promise<{ id: string }> {
     const res = await fetch(
-      `https://graph.instagram.com/${GRAPH_VERSION}/${encodeURIComponent(commentId)}/replies`,
+      `https://graph.facebook.com/${GRAPH_VERSION}/${encodeURIComponent(commentId)}/replies`,
       {
         method: "POST",
         headers: {
