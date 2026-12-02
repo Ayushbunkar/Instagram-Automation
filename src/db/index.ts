@@ -22,25 +22,24 @@ function initDb(): PostgresJsDatabase<typeof schema> {
       // Required for Supabase / PgBouncer transaction pooler compatibility
       prepare: false,
       ssl: isLocal ? false : "require",
-      max: 10,
+      max: 5,
       idle_timeout: 20,
       connect_timeout: 15,
     });
 
   const instance = drizzle(conn, { schema });
 
-  if (process.env.NODE_ENV !== "production") {
-    globalForDb.conn = conn;
-    globalForDb.drizzleDb = instance;
-  }
+  // Cache across warm serverless invocations as well as dev HMR
+  globalForDb.conn = conn;
+  globalForDb.drizzleDb = instance;
 
   return instance;
 }
 
 export const db = new Proxy({} as PostgresJsDatabase<typeof schema>, {
-  get(_target, prop, receiver) {
+  get(_target, prop) {
     const instance = initDb();
-    const value = Reflect.get(instance, prop, receiver);
+    const value = Reflect.get(instance, prop, instance);
     return typeof value === "function" ? value.bind(instance) : value;
   },
 });

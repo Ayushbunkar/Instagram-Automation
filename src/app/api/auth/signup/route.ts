@@ -99,7 +99,10 @@ export async function POST(req: NextRequest) {
   } catch (err) {
     console.error("Signup error:", err);
     return NextResponse.json(
-      { error: "Unable to create account" },
+      {
+        error: "Unable to create account",
+        detail: err instanceof Error ? err.message : undefined,
+      },
       { status: 500 }
     );
   }
