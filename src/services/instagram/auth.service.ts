@@ -45,7 +45,7 @@ export class InstagramAuthService {
     const params = new URLSearchParams({
       client_id: this.getAppId(),
       config_id: this.getConfigId(),
-      display: "popup",
+      display: "page",
       override_default_response_type: "true",
       redirect_uri: this.getRedirectUri(),
       response_type: "code",
